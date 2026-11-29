@@ -35,13 +35,14 @@ HEADERS  += mainwindow.h \
     treeitem.h \
     treemodel.h
 
-#ifdef Q_OS_DARWIN
-FORMS    += mainwindow.ui
-#elif defined(Q_OS_WIN)
-FORMS    += mainwindowwin.ui
-#else
-#error "System not supported!"
-#endif
+# Plattformabhaengige Oberflaeche (qmake-Scopes; "#ifdef" waere in qmake nur ein Kommentar)
+macx {
+    FORMS += mainwindow.ui
+} else:win32 {
+    FORMS += mainwindowwin.ui
+} else {
+    error("System not supported!")
+}
 
 FORMS *= about.ui \
     lizenz.ui \
@@ -49,13 +50,28 @@ FORMS *= about.ui \
     regularien.ui \
     ihk.ui
 
-#ifdef Q_OS_DARWIN
-ICON = myLogoPIHK3a.icns
-#elif defined(Q_OS_WIN)
-RC_ICONS = myLogoPIHK3a.ico
-#else
-#error "Is not supported!" 
-#endif
+macx {
+    ICON = myLogoPIHK3a.icns
+    QMAKE_TARGET_BUNDLE_PREFIX = de.zenmeister
+}
+win32 {
+    RC_ICONS = myLogoPIHK3a.ico
+    QMAKE_TARGET_COMPANY = zenmeister
+    QMAKE_TARGET_PRODUCT = PIHK
+    QMAKE_TARGET_DESCRIPTION = "Berechnungsprogramm fuer IHK-Pruefungen"
+}
+
+# Versionsnummer: wird vom Build (GitHub Actions) per "qmake VERSION=x.y.z" gesetzt.
+# Fallback: Wert aus app.h lesen.
+isEmpty(VERSION) {
+    APP_H = $$cat($$PWD/app.h, lines)
+    for(line, APP_H) {
+        contains(line, ".*APP_VERSION.*") {
+            VERSION = $$replace(line, ".*\"([0-9.]+)\".*", "\\1")
+        }
+    }
+}
+message("PIHK Version: $$VERSION")
 
 RESOURCES += \
     resourcen.qrc

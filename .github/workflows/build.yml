@@ -1,0 +1,135 @@
+name: Build & Release
+
+# Baut PIHK fuer Windows (x64) und macOS (Apple Silicon).
+# - Jeder Push / Pull Request: Build + Artefakte zum Herunterladen (Actions-Tab)
+# - Push eines Tags im Format x.y.z (z. B. 3.1.2): zusaetzlich GitHub-Release
+#   mit ZIP (Windows) und DMG (macOS). Die Versionsnummer kommt aus dem Tag.
+
+on:
+  push:
+    branches: [ master, develop ]
+    tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: '6.8.3'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            qt_arch: win64_msvc2022_64
+          - os: macos-latest
+            name: macos
+            qt_arch: clang_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="$GITHUB_REF_NAME"
+            # app.h an Tag-Version anpassen (nur im Build, nicht im Repo)
+            perl -pi -e "s/(#define APP_VERSION \")[^\"]*/\${1}$VERSION/" app.h
+          else
+            VERSION=$(perl -ne 'print $1 if /APP_VERSION\s+"([^"]+)"/' app.h)
+          fi
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Qt installieren
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      # ---------------- Windows ----------------
+      - name: MSVC-Umgebung
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          mkdir build
+          cd build
+          qmake ..\pihk3.pro CONFIG+=release VERSION=${{ steps.ver.outputs.version }}
+          nmake
+
+      - name: Paketieren (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dist = "dist\PIHK-${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item build\release\PIHK.exe $dist\
+          windeployqt --release --no-compiler-runtime --dir $dist "$dist\PIHK.exe"
+          # MSVC-Laufzeit-DLLs direkt beilegen (kein separates vc_redist noetig)
+          $crt = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+          Copy-Item "$($crt.FullName)\*.dll" $dist\
+          Copy-Item LICENSE, lgpl3.html $dist\
+          Compress-Archive -Path "$dist\*" -DestinationPath "dist\PIHK-${{ steps.ver.outputs.version }}-win64.zip"
+
+      # ---------------- macOS ----------------
+      - name: Build (macOS, arm64)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir build && cd build
+          qmake ../pihk3.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS=arm64 VERSION=${{ steps.ver.outputs.version }}
+          make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Paketieren (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd build
+          macdeployqt PIHK.app
+          # Ad-hoc-Signatur (ohne Apple-Entwicklerkonto), noetig auf Apple Silicon
+          codesign --force --deep --sign - PIHK.app
+          codesign --verify --deep --strict PIHK.app
+          lipo -info PIHK.app/Contents/MacOS/PIHK
+          mkdir -p ../dist/dmg
+          cp -R PIHK.app ../dist/dmg/
+          ln -s /Applications ../dist/dmg/Applications
+          hdiutil create -volname "PIHK ${{ steps.ver.outputs.version }}" \
+            -srcfolder ../dist/dmg -ov -format UDZO \
+            "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg"
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: PIHK-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: GitHub-Release erstellen
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PIHK ${{ github.ref_name }}
+          files: artifacts/*
+          generate_release_notes: true
