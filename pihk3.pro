@@ -58,6 +58,10 @@ macx {
     HEADERS += macos_compat.h
     # Qt warnt sonst, weil es nur mit SDK 15 getestet ist
     CONFIG += sdk_no_version_check
+    # Apple hat das AGL-Framework aus dem macOS-26-SDK entfernt; Qt 6.8 linkt
+    # es aber noch mit ("ld: framework 'AGL' not found"). PIHK braucht es nicht.
+    QMAKE_LIBS_OPENGL = -framework OpenGL
+    QMAKE_INCDIR_OPENGL =
 }
 win32 {
     RC_ICONS = myLogoPIHK3a.ico
