@@ -28,5 +28,12 @@ codesign --force --deep -s - ~/Applications/PIHK.app
 
 ## Installation unter Windows
 
-ZIP aus dem Release herunterladen, in einen beliebigen Ordner entpacken und
-`PIHK.exe` starten. Eine Installation ist nicht nötig (Windows 10/11, 64 Bit).
+Windows 10/11, 64 Bit. Im [Release](https://github.com/effzett/pihk/releases) gibt es zwei Varianten:
+
+- **Installer** `PIHK-x.y.z-win64-setup.exe`: installiert ohne Admin-Rechte für den
+  eigenen Benutzer (nach `%LOCALAPPDATA%\Programs\PIHK`), mit Startmenü-Eintrag und
+  Deinstallation. Wahlweise auch für alle Benutzer (dann mit Admin-Rechten).
+  Da der Installer nicht signiert ist, warnt SmartScreen einmal:
+  „Weitere Informationen“ → „Trotzdem ausführen“.
+- **Portabel** `PIHK-x.y.z-win64.zip`: in einen beliebigen Ordner entpacken und
+  `PIHK.exe` starten.

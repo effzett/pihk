@@ -3,7 +3,7 @@ name: Build & Release
 # Baut PIHK fuer Windows (x64) und macOS (Apple Silicon).
 # - Jeder Push / Pull Request: Build + Artefakte zum Herunterladen (Actions-Tab)
 # - Push eines Tags im Format x.y.z (z. B. 3.1.2) auf einem master-Commit:
-#   zusaetzlich GitHub-Release mit ZIP (Windows) und DMG (macOS).
+#   zusaetzlich GitHub-Release mit Setup + ZIP (Windows) und DMG (macOS).
 #   Die Versionsnummer kommt aus dem Tag. Tags ausserhalb von master
 #   werden gebaut, aber nicht veroeffentlicht.
 
@@ -90,6 +90,22 @@ jobs:
           Copy-Item LICENSE, lgpl3.html $dist\
           Compress-Archive -Path "$dist\*" -DestinationPath "dist\PIHK-${{ steps.ver.outputs.version }}-win64.zip"
 
+      - name: Installer (Windows, Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup konnte nicht installiert werden" }
+          }
+          $ver = "${{ steps.ver.outputs.version }}"
+          $src = (Resolve-Path "dist\PIHK-$ver").Path
+          $out = (Resolve-Path "dist").Path
+          & $iscc "/DMyAppVersion=$ver" "/DDistDir=$src" "/O$out" windows\pihk.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC fehlgeschlagen ($LASTEXITCODE)" }
+          Get-ChildItem dist\*-setup.exe
+
       # ---------------- macOS ----------------
       - name: Build (macOS, arm64)
         if: runner.os == 'macOS'
@@ -121,6 +137,7 @@ jobs:
           name: PIHK-${{ matrix.name }}
           path: |
             dist/*.zip
+            dist/*-setup.exe
             dist/*.dmg
           if-no-files-found: error
 
@@ -158,7 +175,11 @@ jobs:
           body: |
             ## Installation
 
-            **Windows 10/11 (64 Bit):** `PIHK-${{ github.ref_name }}-win64.zip` entpacken und `PIHK.exe` starten.
+            **Windows 10/11 (64 Bit), zwei Varianten:**
+            - Installer `PIHK-${{ github.ref_name }}-win64-setup.exe`: installiert ohne Admin-Rechte
+              für den eigenen Benutzer, mit Startmenü-Eintrag und Deinstallation.
+              SmartScreen warnt einmal („Weitere Informationen“ → „Trotzdem ausführen“).
+            - Portabel `PIHK-${{ github.ref_name }}-win64.zip`: entpacken und `PIHK.exe` starten.
 
             **macOS (Apple Silicon, ab macOS 12):** Die App ist nicht von Apple notarisiert.
             Eine per Browser geladene und in den Programme-Ordner gezogene Kopie startet nicht
