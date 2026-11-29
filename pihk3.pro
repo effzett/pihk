@@ -53,6 +53,11 @@ FORMS *= about.ui \
 macx {
     ICON = myLogoPIHK3a.icns
     QMAKE_TARGET_BUNDLE_PREFIX = de.zenmeister
+    # Workaround Qt/__yield mit macOS-26-SDK, siehe macos_compat.h
+    QMAKE_CXXFLAGS += -include $$PWD/macos_compat.h
+    HEADERS += macos_compat.h
+    # Qt warnt sonst, weil es nur mit SDK 15 getestet ist
+    CONFIG += sdk_no_version_check
 }
 win32 {
     RC_ICONS = myLogoPIHK3a.ico
