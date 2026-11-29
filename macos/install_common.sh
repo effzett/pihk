@@ -1,5 +1,5 @@
 # Gemeinsame Installationsroutine fuer PIHK (macOS, Apple Silicon).
-# Wird von "PIHK installieren.command" und install-macos.sh eingebunden.
+# Wird von install-macos.sh eingebunden.
 #
 # Hintergrund: Eine aus dem Internet geladene, nur ad hoc signierte App
 # haengt beim Start (Dock-Symbol huepft, kein Fenster). Eine frisch mit

@@ -9,23 +9,18 @@ Binaries für Windows und OSX gibt es [hier](https://github.com/effzett/pihk/rel
 
 Voraussetzung: Mac mit Apple Silicon (M1 oder neuer), macOS 12 oder neuer.
 
-1. `PIHK-x.y.z-macos-arm64.dmg` aus dem [Release](https://github.com/effzett/pihk/releases) laden und öffnen.
-2. **„PIHK installieren"** doppelklicken.
-   Beim allerersten Mal blockiert macOS das Skript, weil es aus dem Internet stammt:
-   Systemeinstellungen → Datenschutz & Sicherheit → unten „Dennoch öffnen", dann erneut doppelklicken.
-3. Das Skript installiert PIHK nach `/Applications` (Admin-Benutzer) bzw.
-   `~/Applications` (ohne Admin-Rechte) und startet es.
+Die App ist nur ad hoc signiert (nicht von Apple notarisiert). Eine per Browser
+geladene und in den Programme-Ordner gezogene Kopie startet nicht – das Symbol
+hüpft nur im Dock. Installation daher im Terminal:
 
-**Wichtig:** PIHK nicht direkt aus der DMG in den Programme-Ordner ziehen.
-Die App ist nur ad hoc signiert (nicht von Apple notarisiert); eine so kopierte
-Download-Version startet nicht – das Symbol hüpft nur im Dock.
-
-Alternative für das Terminal (lädt automatisch die neueste Version):
 ```
 curl -fsSL https://raw.githubusercontent.com/effzett/pihk/master/install-macos.sh | bash
 ```
 
-Manuell (falls die Skripte nicht gehen):
+Das lädt die neueste Version, installiert sie nach `/Applications` (Admin-Benutzer)
+bzw. `~/Applications` (ohne Admin-Rechte) und startet sie.
+
+Manuell, mit der aus dem [Release](https://github.com/effzett/pihk/releases) geladenen und geöffneten DMG:
 ```
 ditto --norsrc --noextattr --noacl /Volumes/PIHK*/PIHK.app ~/Applications/PIHK.app
 codesign --force --deep -s - ~/Applications/PIHK.app
