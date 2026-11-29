@@ -272,7 +272,7 @@
             <number>2</number>
            </property>
            <item>
-            <layout class="QHBoxLayout" name="layTeil2Top">
+            <layout class="QHBoxLayout" name="layTeil2Top" stretch="1,0">
              <item>
               <layout class="QVBoxLayout" name="layTeil2Head">
                <item>
@@ -295,6 +295,15 @@
                </item>
                <item>
                 <layout class="QFormLayout" name="layT21Form">
+                 <property name="fieldGrowthPolicy">
+                  <enum>QFormLayout::FieldsStayAtSizeHint</enum>
+                 </property>
+                 <property name="labelAlignment">
+                  <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+                 </property>
+                 <property name="formAlignment">
+                  <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+                 </property>
                  <item row="0" column="0">
                   <widget class="QLabel" name="label_2">
                    <property name="text">
@@ -367,19 +376,6 @@
                 </layout>
                </item>
               </layout>
-             </item>
-             <item>
-              <spacer name="spTeil2Top">
-               <property name="orientation">
-                <enum>Qt::Horizontal</enum>
-               </property>
-               <property name="sizeHint" stdset="0">
-                <size>
-                 <width>10</width>
-                 <height>0</height>
-                </size>
-               </property>
-              </spacer>
              </item>
              <item>
               <widget class="QGroupBox" name="groupBox_4">
@@ -1032,6 +1028,15 @@
            </item>
            <item>
             <layout class="QFormLayout" name="layPruefling">
+             <property name="fieldGrowthPolicy">
+              <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+             </property>
+             <property name="labelAlignment">
+              <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+             </property>
+             <property name="formAlignment">
+              <set>Qt::AlignLeft|Qt::AlignTop</set>
+             </property>
              <item row="0" column="0">
               <widget class="QLabel" name="label_5">
                <property name="font">
