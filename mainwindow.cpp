@@ -44,11 +44,11 @@ MainWindow::MainWindow(QWidget *parent) :
 
 
     ui->setupUi(this);
+    uiReady = true;
     ui->pushButtonIhk->setVisible(false);
     //ui->menuAnsicht->menuAction()->setVisible(false);
     ui->folder->setPlaceholderText(QDir::homePath());
     ui->folder->setText(QDir::homePath());
-    ui->lcdNumber->setPalette(Qt::black);
 
     // start values will be overwritten by loadSettings(), just for first use
     mypref = new Prefs(maxMinutes,FILEPARTS::DATUM,FILEPARTSDELIM::MINUS,FILEPARTS::NAME,FILEPARTSDELIM::MINUS,FILEPARTS::NUMMER,FILESPACECHAR::UNDERSCORE);
@@ -88,7 +88,7 @@ MainWindow::MainWindow(QWidget *parent) :
 
     
     // gui stuff (new candidate)
-    ui->lcdNumber->setPalette(Qt::black);       // set color for LCD
+    updateLcdColor();                           // set color for LCD (hell/dunkel)
     ui->pDate->setDate(QDate::currentDate());   // set current Date
     ui->labelGradeT21->setStyleSheet("QLabel { color : red; }");
     ui->labelGradeT2->setStyleSheet("QLabel { color : red; }");
@@ -183,9 +183,29 @@ void MainWindow::updateProgressBar(){
     }
     else{
         offset=maxMinutes;
-        ui->lcdNumber->setPalette(QColor(255,165,0,255));
+        updateLcdColor();                       // Ueberziehung: orange
     }
     ui->lcdNumber->display(timerValue-offset);
+}
+// Ziffernfarbe der Zeitanzeige: normale Textfarbe des aktuellen Erscheinungsbilds
+// (schwarz im hellen, hell im dunklen Modus), orange bei Ueberziehung.
+void MainWindow::updateLcdColor(){
+    const QColor c = (offset > 0) ? QColor(255,165,0)
+                                  : palette().color(QPalette::WindowText);
+    QPalette p = ui->lcdNumber->palette();
+    p.setColor(QPalette::WindowText, c);
+    p.setColor(QPalette::Light, c);
+    p.setColor(QPalette::Dark, c);
+    ui->lcdNumber->setPalette(p);
+}
+// Wechsel zwischen hellem und dunklem Modus zur Laufzeit
+void MainWindow::changeEvent(QEvent *event){
+    if (uiReady && (event->type() == QEvent::PaletteChange ||
+        event->type() == QEvent::ApplicationPaletteChange ||
+        event->type() == QEvent::ThemeChange)) {
+        updateLcdColor();
+    }
+    QMainWindow::changeEvent(event);
 }
 // start or stop timer
 void MainWindow::toggleStartStop(){
@@ -210,7 +230,7 @@ void MainWindow::timerReset(){
         timerValue=0;
         ui->progressBar->setValue(timerValue);
         offset=0;
-        ui->lcdNumber->setPalette(Qt::black);
+        updateLcdColor();
         ui->lcdNumber->display(timerValue);
     }
 }
