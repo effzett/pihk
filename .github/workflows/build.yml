@@ -104,10 +104,15 @@ jobs:
           lipo -info PIHK.app/Contents/MacOS/PIHK
           mkdir -p ../dist/dmg
           cp -R PIHK.app ../dist/dmg/
-          ln -s /Applications ../dist/dmg/Applications
+          # Installer-Skript (Doppelklick) + gemeinsame Routine (versteckt)
+          cp "../macos/PIHK installieren.command" ../dist/dmg/
+          cp ../macos/install_common.sh ../dist/dmg/.install_common.sh
+          chmod +x "../dist/dmg/PIHK installieren.command"
           hdiutil create -volname "PIHK ${{ steps.ver.outputs.version }}" \
             -srcfolder ../dist/dmg -ov -format UDZO \
             "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg"
+          # Kopie mit festem Namen fuer install-macos.sh (releases/latest/download/...)
+          cp "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg" ../dist/PIHK-macos-arm64.dmg
 
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
@@ -149,3 +154,15 @@ jobs:
           name: PIHK ${{ github.ref_name }}
           files: artifacts/*
           generate_release_notes: true
+          body: |
+            ## Installation
+
+            **Windows 10/11 (64 Bit):** `PIHK-${{ github.ref_name }}-win64.zip` entpacken und `PIHK.exe` starten.
+
+            **macOS (Apple Silicon, ab macOS 12):** `PIHK-${{ github.ref_name }}-macos-arm64.dmg` öffnen und
+            **„PIHK installieren"** doppelklicken. Beim allerersten Mal blockiert macOS das Skript:
+            Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen", dann erneut doppelklicken.
+            PIHK nicht direkt aus der DMG ziehen – diese Kopie startet nicht (Symbol hüpft nur).
+
+            Alternativ im Terminal:
+            `curl -fsSL https://raw.githubusercontent.com/effzett/pihk/master/install-macos.sh | bash`
