@@ -35,7 +35,7 @@ jobs:
         shell: bash
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version bestimmen
         id: ver
@@ -58,14 +58,14 @@ jobs:
           cache: true
 
       # ---------------- Windows ----------------
-      - name: MSVC-Umgebung
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: cmd
         run: |
+          rem MSVC-Umgebung ueber vswhere/vcvars64 (ersetzt ilammy/msvc-dev-cmd, das noch Node 20 nutzt)
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          echo Visual Studio: %VSDIR%
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           mkdir build
           cd build
           qmake ..\pihk3.pro CONFIG+=release VERSION=${{ steps.ver.outputs.version }}
@@ -80,7 +80,12 @@ jobs:
           Copy-Item build\release\PIHK.exe $dist\
           windeployqt --release --no-compiler-runtime --dir $dist "$dist\PIHK.exe"
           # MSVC-Laufzeit-DLLs direkt beilegen (kein separates vc_redist noetig)
-          $crt = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Sort-Object Name -Descending |
+                 ForEach-Object { Get-ChildItem (Join-Path $_.FullName "x64") -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue } |
+                 Select-Object -First 1
+          if (-not $crt) { throw "MSVC-Laufzeit (Microsoft.VC*.CRT) nicht gefunden" }
+          Write-Host "CRT: $($crt.FullName)"
           Copy-Item "$($crt.FullName)\*.dll" $dist\
           Copy-Item LICENSE, lgpl3.html $dist\
           Compress-Archive -Path "$dist\*" -DestinationPath "dist\PIHK-${{ steps.ver.outputs.version }}-win64.zip"
@@ -115,7 +120,7 @@ jobs:
           cp "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg" ../dist/PIHK-macos-arm64.dmg
 
       - name: Artefakt hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PIHK-${{ matrix.name }}
           path: |
@@ -130,7 +135,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -144,12 +149,12 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
       - name: GitHub-Release erstellen
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: PIHK ${{ github.ref_name }}
           files: artifacts/*
