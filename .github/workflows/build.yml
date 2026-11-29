@@ -1,0 +1,177 @@
+name: Build & Release
+
+# Baut PIHK fuer Windows (x64) und macOS (Apple Silicon).
+# - Jeder Push / Pull Request: Build + Artefakte zum Herunterladen (Actions-Tab)
+# - Push eines Tags im Format x.y.z (z. B. 3.1.2) auf einem master-Commit:
+#   zusaetzlich GitHub-Release mit ZIP (Windows) und DMG (macOS).
+#   Die Versionsnummer kommt aus dem Tag. Tags ausserhalb von master
+#   werden gebaut, aber nicht veroeffentlicht.
+
+on:
+  push:
+    branches: [ master, develop ]
+    tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: '6.8.3'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            qt_arch: win64_msvc2022_64
+          - os: macos-latest
+            name: macos
+            qt_arch: clang_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version bestimmen
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="$GITHUB_REF_NAME"
+            # app.h an Tag-Version anpassen (nur im Build, nicht im Repo)
+            perl -pi -e "s/(#define APP_VERSION \")[^\"]*/\${1}$VERSION/" app.h
+          else
+            VERSION=$(perl -ne 'print $1 if /APP_VERSION\s+"([^"]+)"/' app.h)
+          fi
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Qt installieren
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      # ---------------- Windows ----------------
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          rem MSVC-Umgebung ueber vswhere/vcvars64 (ersetzt ilammy/msvc-dev-cmd, das noch Node 20 nutzt)
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          echo Visual Studio: %VSDIR%
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          mkdir build
+          cd build
+          qmake ..\pihk3.pro CONFIG+=release VERSION=${{ steps.ver.outputs.version }}
+          nmake
+
+      - name: Paketieren (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dist = "dist\PIHK-${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item build\release\PIHK.exe $dist\
+          windeployqt --release --no-compiler-runtime --dir $dist "$dist\PIHK.exe"
+          # MSVC-Laufzeit-DLLs direkt beilegen (kein separates vc_redist noetig)
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Sort-Object Name -Descending |
+                 ForEach-Object { Get-ChildItem (Join-Path $_.FullName "x64") -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue } |
+                 Select-Object -First 1
+          if (-not $crt) { throw "MSVC-Laufzeit (Microsoft.VC*.CRT) nicht gefunden" }
+          Write-Host "CRT: $($crt.FullName)"
+          Copy-Item "$($crt.FullName)\*.dll" $dist\
+          Copy-Item LICENSE, lgpl3.html $dist\
+          Compress-Archive -Path "$dist\*" -DestinationPath "dist\PIHK-${{ steps.ver.outputs.version }}-win64.zip"
+
+      # ---------------- macOS ----------------
+      - name: Build (macOS, arm64)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir build && cd build
+          qmake ../pihk3.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS=arm64 VERSION=${{ steps.ver.outputs.version }}
+          make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Paketieren (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd build
+          macdeployqt PIHK.app
+          # Ad-hoc-Signatur (ohne Apple-Entwicklerkonto), noetig auf Apple Silicon
+          codesign --force --deep --sign - PIHK.app
+          codesign --verify --deep --strict PIHK.app
+          lipo -info PIHK.app/Contents/MacOS/PIHK
+          mkdir -p ../dist/dmg
+          cp -R PIHK.app ../dist/dmg/
+          hdiutil create -volname "PIHK ${{ steps.ver.outputs.version }}" \
+            -srcfolder ../dist/dmg -ov -format UDZO \
+            "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg"
+          # Kopie mit festem Namen fuer install-macos.sh (releases/latest/download/...)
+          cp "../dist/PIHK-${{ steps.ver.outputs.version }}-macos-arm64.dmg" ../dist/PIHK-macos-arm64.dmg
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: PIHK-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Pruefen, ob das Tag auf master sitzt
+        run: |
+          git fetch origin master
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "OK: Tag $GITHUB_REF_NAME liegt auf master."
+          else
+            echo "::error::Tag $GITHUB_REF_NAME liegt nicht auf master - kein Release. Erst develop nach master mergen, dann dort taggen."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: GitHub-Release erstellen
+        uses: softprops/action-gh-release@v3
+        with:
+          name: PIHK ${{ github.ref_name }}
+          files: artifacts/*
+          generate_release_notes: true
+          body: |
+            ## Installation
+
+            **Windows 10/11 (64 Bit):** `PIHK-${{ github.ref_name }}-win64.zip` entpacken und `PIHK.exe` starten.
+
+            **macOS (Apple Silicon, ab macOS 12):** Die App ist nicht von Apple notarisiert.
+            Eine per Browser geladene und in den Programme-Ordner gezogene Kopie startet nicht
+            (Symbol hüpft nur im Dock). Installation daher im Terminal:
+
+            ```
+            curl -fsSL https://raw.githubusercontent.com/effzett/pihk/master/install-macos.sh | bash
+            ```
+
+            Das lädt die neueste Version, installiert sie nach `/Applications` (Admin) bzw.
+            `~/Applications` und startet sie. Manuelle Alternative mit geöffneter DMG:
+
+            ```
+            ditto --norsrc --noextattr --noacl /Volumes/PIHK*/PIHK.app ~/Applications/PIHK.app
+            codesign --force --deep -s - ~/Applications/PIHK.app
+            ```

@@ -6,7 +6,7 @@
 #include "treemodel.h"
 #include "ihk.h"
 
-#ifdef Q_OS_OSX
+#ifdef Q_OS_MACOS
 #include "ui_mainwindow.h"
 #elif defined(Q_OS_WIN)
 #include "ui_mainwindowwin.h"
@@ -59,7 +59,7 @@ MainWindow::MainWindow(QWidget *parent) :
 
     
     // gui dependent initialization
-#ifdef Q_OS_OSX
+#ifdef Q_OS_MACOS
     // OSX---
     setWindowIcon(QIcon("myLogoPIHK3a.icns"));
 #else
@@ -678,7 +678,7 @@ void MainWindow::fillPRFG(){
     model->setStringList(list);
 
         // Glue model and view together
-#ifdef Q_OS_OSX
+#ifdef Q_OS_MACOS
         QFont newFont("Courier", 12, QFont::Normal, true);
 #else
         QFont newFont("Courier", 10, QFont::Normal, true);
@@ -766,7 +766,7 @@ void MainWindow::fillMEPR(){
     model->setStringList(list);
 
 // Glue model and view together
-#ifdef Q_OS_OSX
+#ifdef Q_OS_MACOS
         QFont newFont("Courier", 12, QFont::Normal, true);
 #else
         QFont newFont("Courier", 10, QFont::Normal, true);
@@ -1173,7 +1173,7 @@ QString MainWindow::makeFilename(){
 
     // check filename for a valid filename for this platform
     if( !isValidFilename(fn) ){
-#ifdef Q_OS_OSX        
+#ifdef Q_OS_MACOS        
         QMessageBox::warning(this,"Achtung","Der gewählte Filename kann zu Problemen auf anderen Plattform führen!", QMessageBox::Ok);
 #else
         QMessageBox::warning(this,"Achtung","Der gewählte Filename wird zu Problemen auf dieser Plattform führen!", QMessageBox::Ok);
@@ -1761,7 +1761,7 @@ void MainWindow::on_actionBericht_triggered()
     QPainter painter(&pdfwriter);
     
 // platform specific
-#ifdef Q_OS_OSX
+#ifdef Q_OS_MACOS
     qint32 fontNormal = 11;
     qint32 fontSmall = 9;
     qint32 fontSmaller = 8;
@@ -1874,7 +1874,7 @@ QPoint MainWindow::pos(double x, double y){
 
 void MainWindow::reportHeadFoot(QPainter &p, QString title){
     // platform specific
-    #ifdef Q_OS_OSX
+    #ifdef Q_OS_MACOS
         qint32 fontSmaller = 8;
     #else
         qint32 fontSmaller = 7;

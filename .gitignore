@@ -52,3 +52,10 @@ pihk3.synctex.gz
 pihk3.toc
 mainwindow.cpp.oldversion
 *.oldversion
+
+# macOS
+.DS_Store
+
+# Build-Verzeichnisse
+/build/
+/dist/
