@@ -166,6 +166,11 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Pruefsummen (SHA256SUMS.txt)
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: GitHub-Release erstellen
         uses: softprops/action-gh-release@v3
         with:
@@ -180,6 +185,8 @@ jobs:
               für den eigenen Benutzer, mit Startmenü-Eintrag und Deinstallation.
               SmartScreen warnt einmal („Weitere Informationen“ → „Trotzdem ausführen“).
             - Portabel `PIHK-${{ github.ref_name }}-win64.zip`: entpacken und `PIHK.exe` starten.
+
+            Prüfsummen aller Dateien: `SHA256SUMS.txt`.
 
             **macOS (Apple Silicon, ab macOS 12):** Die App ist nicht von Apple notarisiert.
             Eine per Browser geladene und in den Programme-Ordner gezogene Kopie startet nicht
