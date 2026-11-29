@@ -76,7 +76,14 @@ MainWindow::MainWindow(QWidget *parent) :
     statusLabel->setAlignment(Qt::AlignCenter);
     statusLabel->setStyleSheet("QLabel { color : darkgray; }");
     ui->statusBar->insertPermanentWidget(0,statusLabel,1);
-    this->setFixedSize(this->geometry().width(),this->geometry().height());
+    // Fenstergroesse ist frei waehlbar; die Layouts bestimmen die Mindestgroesse.
+    // Ein-/ausgeblendete Elemente behalten ihren Platz, damit nichts springt.
+    for (QWidget *wgt : {static_cast<QWidget*>(ui->spinboxGa1E), static_cast<QWidget*>(ui->spinboxGa2E),
+                         static_cast<QWidget*>(ui->spinboxWisoE), static_cast<QWidget*>(ui->resetTimer)}) {
+        QSizePolicy sp = wgt->sizePolicy();
+        sp.setRetainSizeWhenHidden(true);
+        wgt->setSizePolicy(sp);
+    }
     this->setWindowTitle(app.versionLong);              // set title
 
     
@@ -116,7 +123,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->tableView->setColumnWidth(3,30);
     ui->tableView->horizontalScrollBar()->setDisabled(true);
     QHeaderView *headerView = ui->tableView->horizontalHeader();
-    headerView->setSectionResizeMode(0,QHeaderView::Fixed);
+    headerView->setSectionResizeMode(0,QHeaderView::Stretch);  // Prüfername nutzt die verfügbare Breite
     headerView->setSectionResizeMode(1,QHeaderView::Fixed);
     headerView->setSectionResizeMode(2,QHeaderView::Fixed);
     headerView->setSectionResizeMode(3,QHeaderView::Fixed);
