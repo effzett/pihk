@@ -2,8 +2,10 @@ name: Build & Release
 
 # Baut PIHK fuer Windows (x64) und macOS (Apple Silicon).
 # - Jeder Push / Pull Request: Build + Artefakte zum Herunterladen (Actions-Tab)
-# - Push eines Tags im Format x.y.z (z. B. 3.1.2): zusaetzlich GitHub-Release
-#   mit ZIP (Windows) und DMG (macOS). Die Versionsnummer kommt aus dem Tag.
+# - Push eines Tags im Format x.y.z (z. B. 3.1.2) auf einem master-Commit:
+#   zusaetzlich GitHub-Release mit ZIP (Windows) und DMG (macOS).
+#   Die Versionsnummer kommt aus dem Tag. Tags ausserhalb von master
+#   werden gebaut, aber nicht veroeffentlicht.
 
 on:
   push:
@@ -123,6 +125,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pruefen, ob das Tag auf master sitzt
+        run: |
+          git fetch origin master
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "OK: Tag $GITHUB_REF_NAME liegt auf master."
+          else
+            echo "::error::Tag $GITHUB_REF_NAME liegt nicht auf master - kein Release. Erst develop nach master mergen, dann dort taggen."
+            exit 1
+          fi
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
