@@ -102,6 +102,7 @@ private:
     void closeEvent (QCloseEvent *event);
     void changeEvent(QEvent *event) override;   // reagiert auf Hell-/Dunkelmodus-Wechsel
     void updateLcdColor();                      // Ziffernfarbe der Zeitanzeige setzen
+    void updateProgressColor();                 // Farben des Zeitbalkens setzen
     bool uiReady = false;                       // true nach setupUi (changeEvent kann frueher kommen)
     bool isValidFilename(QString fn);
     QString getBuildDate();

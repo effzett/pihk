@@ -89,6 +89,8 @@ MainWindow::MainWindow(QWidget *parent) :
     
     // gui stuff (new candidate)
     updateLcdColor();                           // set color for LCD (hell/dunkel)
+    ui->progressBar->setTextVisible(false);
+    updateProgressColor();                      // Zeitbalken selbst zeichnen (siehe dort)
     ui->pDate->setDate(QDate::currentDate());   // set current Date
     ui->labelGradeT21->setStyleSheet("QLabel { color : red; }");
     ui->labelGradeT2->setStyleSheet("QLabel { color : red; }");
@@ -180,10 +182,12 @@ void MainWindow::updateProgressBar(){
     if(timerValue<=maxMinutes){
         offset=0;
         ui->progressBar->setValue(timerValue);
+        updateProgressColor();
     }
     else{
         offset=maxMinutes;
         updateLcdColor();                       // Ueberziehung: orange
+        updateProgressColor();                  // Ueberziehung: rot
     }
     ui->lcdNumber->display(timerValue-offset);
 }
@@ -198,12 +202,35 @@ void MainWindow::updateLcdColor(){
     p.setColor(QPalette::Dark, c);
     ui->lcdNumber->setPalette(p);
 }
+// Zeitbalken: Der native macOS-Balken ist im Dunkelmodus (macOS 26/27, Qt 6.8)
+// nicht zu sehen. Daher per Stylesheet selbst gezeichnet, auf beiden Systemen gleich.
+// Fuellfarbe: gruen bis 80 %, orange bis zum Ende, rot ab Ende/Ueberziehung.
+void MainWindow::updateProgressColor(){
+    const qint32 maxv = ui->progressBar->maximum();
+    const qint32 val  = ui->progressBar->value();
+    QString chunk;
+    if (offset > 0 || (maxv > 0 && val >= maxv))
+        chunk = "#e0321e";                      // rot
+    else if (maxv > 0 && val * 5 >= maxv * 4)
+        chunk = "#f0a000";                      // orange
+    else
+        chunk = "#2fa84f";                      // gruen
+    const QPalette pal = palette();
+    ui->progressBar->setStyleSheet(QString(
+        "QProgressBar { border: 1px solid %1; border-radius: 4px;"
+        " background-color: %2; min-height: 12px; max-height: 12px; }"
+        "QProgressBar::chunk { background-color: %3; border-radius: 3px; }")
+        .arg(pal.color(QPalette::Mid).name(),
+             pal.color(QPalette::Base).name(),
+             chunk));
+}
 // Wechsel zwischen hellem und dunklem Modus zur Laufzeit
 void MainWindow::changeEvent(QEvent *event){
     if (uiReady && (event->type() == QEvent::PaletteChange ||
         event->type() == QEvent::ApplicationPaletteChange ||
         event->type() == QEvent::ThemeChange)) {
         updateLcdColor();
+        updateProgressColor();
     }
     QMainWindow::changeEvent(event);
 }
@@ -231,6 +258,7 @@ void MainWindow::timerReset(){
         ui->progressBar->setValue(timerValue);
         offset=0;
         updateLcdColor();
+        updateProgressColor();
         ui->lcdNumber->display(timerValue);
     }
 }
@@ -1289,6 +1317,7 @@ void MainWindow::makeNewTimer(){
     timerReset();
     ui->progressBar->setMaximum(newValue);
     maxMinutes = newValue;
+    updateProgressColor();
     ui->label_minutes->setText(QString::number(newValue) +"min");
     if(runflag){
         toggleStartStop();
@@ -1588,6 +1617,7 @@ void MainWindow::loadSettings(bool withModel,QStringList headers){
         settings.endGroup();
     }
     ui->progressBar->setMaximum(maxMinutes);
+    updateProgressColor();
 }
 
 
